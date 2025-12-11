@@ -1,0 +1,84 @@
+version: '3.8'
+
+services:
+  # PostgreSQL database (proxy for Supabase)
+  db:
+    image: postgres:15-alpine
+    container_name: lawya_db
+    environment:
+      POSTGRES_USER: ${DB_USER:-lawya}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-lawya_password}
+      POSTGRES_DB: ${DB_NAME:-lawya}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-lawya}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - lawya_network
+
+  # API Service
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: lawya_api
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      API_URL: http://localhost:3001
+      
+      # Supabase Configuration
+      SUPABASE_URL: ${SUPABASE_URL:-http://localhost:8000}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-test-key}
+      SUPABASE_DB_URL: postgresql://${DB_USER:-lawya}:${DB_PASSWORD:-lawya_password}@db:5432/${DB_NAME:-lawya}
+      
+      # Wasabi S3 Configuration
+      WASABI_REGION: ${WASABI_REGION:-us-east-1}
+      WASABI_ENDPOINT: ${WASABI_ENDPOINT:-https://s3.wasabisys.com}
+      WASABI_ACCESS_KEY_ID: ${WASABI_ACCESS_KEY_ID:-}
+      WASABI_SECRET_ACCESS_KEY: ${WASABI_SECRET_ACCESS_KEY:-}
+      WASABI_BUCKET: ${WASABI_BUCKET:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - lawya_network
+    volumes:
+      - ./apps/api/src:/app/apps/api/src
+
+  # Web Frontend Service
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: lawya_web
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      NEXT_PUBLIC_ENVIRONMENT: development
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-http://localhost:8000}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-test-key}
+      NEXT_PUBLIC_WASABI_REGION: ${NEXT_PUBLIC_WASABI_REGION:-us-east-1}
+      NEXT_PUBLIC_WASABI_ENDPOINT: ${NEXT_PUBLIC_WASABI_ENDPOINT:-https://s3.wasabisys.com}
+    depends_on:
+      - api
+    networks:
+      - lawya_network
+    volumes:
+      - ./apps/web/app:/app/apps/web/app
+
+networks:
+  lawya_network:
+    driver: bridge
+
+volumes:
+  db_data:
+    driver: local

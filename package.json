@@ -1,0 +1,27 @@
+{
+  "name": "lawya",
+  "version": "0.1.0",
+  "description": "Lawya - Containerized Platform Scaffold",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"cd apps/web && npm run dev\" \"cd apps/api && npm run dev\"",
+    "build": "npm --workspace=packages/interfaces run build && npm --workspace=apps/web run build && npm --workspace=apps/api run build",
+    "lint": "npm --workspace=packages/interfaces run lint && npm --workspace=apps/web run lint && npm --workspace=apps/api run lint",
+    "test": "npm --workspace=packages/interfaces run test && npm --workspace=apps/web run test && npm --workspace=apps/api run test",
+    "docker:build": "docker compose build",
+    "docker:up": "docker compose up",
+    "docker:down": "docker compose down",
+    "clean": "rm -rf node_modules apps/*/node_modules apps/*/.next apps/*/dist packages/*/node_modules packages/*/dist"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}
